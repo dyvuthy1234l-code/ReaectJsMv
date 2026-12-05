@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { HashRouter, Routes, Route, Link } from 'react-router-dom';
 import { AppProvider } from './context/AppContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -30,7 +30,7 @@ const Spinner = () => (
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <HashRouter>
       <AppProvider>
         <Navbar />
         <main>
@@ -48,7 +48,7 @@ export default function App() {
                 <div className="error-state" style={{ paddingTop: 120 }}>
                   <h3>404 — PAGE NOT FOUND</h3>
                   <p>Looks like you wandered off the reel.</p>
-                  <a href="/" className="btn btn-primary" style={{ marginTop: 24, display:'inline-flex' }}>Go Home</a>
+                  <Link to="/" className="btn btn-primary" style={{ marginTop: 24, display:'inline-flex' }}>Go Home</Link>
                 </div>
               } />
             </Routes>
@@ -56,6 +56,6 @@ export default function App() {
         </main>
         <Footer />
       </AppProvider>
-    </BrowserRouter>
+    </HashRouter>
   );
 }

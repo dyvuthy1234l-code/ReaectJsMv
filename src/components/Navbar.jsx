@@ -5,7 +5,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { searchMovies } from '../services/api';
+import { IMG, searchMovies } from '../services/api';
 import { useDebounce } from '../hooks';
 import './Navbar.css';
 
@@ -97,7 +97,7 @@ export default function Navbar() {
               <ul className="sm-navbar__suggestions">
                 {suggestions.map(m => (
                   <li key={m.id} onClick={() => { navigate(`/movie/${m.id}`); setQuery(''); setSuggestions([]); setSearchOpen(false); }}>
-                    <img src={m.poster_path ? `https://image.tmdb.org/t/p/w92${m.poster_path}` : '/no-poster.png'} alt="" />
+                    <img src={IMG.poster(m.poster_path, 'w92')} alt="" />
                     <div>
                       <span className="sug-title">{m.title}</span>
                       <span className="sug-year">{m.release_date?.slice(0, 4)}</span>
