@@ -1,61 +1,91 @@
-import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { AppProvider } from './context/AppContext';
-import Navbar from './components/Navbar';
-import Footer from './components/Footer';
-import PrivateRoute from './components/PrivateRoute';
+import { lazy, Suspense, useEffect } from 'react'
+import { HashRouter, Routes, Route, Link, useLocation } from 'react-router-dom'
+import { AppProvider, useApp } from './context/AppContext'
+import { getText } from './data/i18n'
+import Navbar from './components/Navbar'
+import Footer from './components/Footer'
+import TrailerModal from './components/TrailerModal'
+import SearchPalette from './components/SearchPalette'
 
-const Home         = lazy(() => import('./pages/Home'));
-const Movies       = lazy(() => import('./pages/Movies'));
-const MovieDetail  = lazy(() => import('./pages/MovieDetail'));
-const Search       = lazy(() => import('./pages/Search'));
-const Favorites    = lazy(() => import('./pages/Favorites'));
-const Login        = lazy(() => import('./pages/Login'));
-const Subscription = lazy(() => import('./pages/Subscription'));
-const Genres       = lazy(() => import('./pages/Genres'));
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+  }, [pathname])
+  return null
+}
 
-const Spinner = () => (
-  <div style={{ display:'flex', alignItems:'center', justifyContent:'center', height:'60vh' }}>
-    <div style={{
-      width: 36, height: 36,
-      border: '2px solid var(--bg-elevated)',
-      borderTopColor: 'var(--accent)',
-      borderRadius: '50%',
-      animation: 'spin 0.7s linear infinite',
-      boxShadow: '0 0 12px var(--accent-glow)'
-    }} />
-    <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-  </div>
-);
+const Home = lazy(() => import('./pages/Home'))
+const Movies = lazy(() => import('./pages/Movies'))
+const MovieDetail = lazy(() => import('./pages/MovieDetail'))
+const Search = lazy(() => import('./pages/Search'))
+const Favorites = lazy(() => import('./pages/Favorites'))
+const Login = lazy(() => import('./pages/Login'))
+const Subscription = lazy(() => import('./pages/Subscription'))
+const Genres = lazy(() => import('./pages/Genres'))
+
+function PageSpinner() {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        minHeight: '62vh',
+      }}
+    >
+      <div className="cv-spinner" aria-label="Loading" />
+    </div>
+  )
+}
+
+function NotFoundPage() {
+  const { lang } = useApp()
+  const t = getText(lang)
+  return (
+    <div className="cv-page-shell">
+      <div className="cv-container">
+        <div className="cv-empty-card">
+          <h1 style={{ margin: '0 0 10px', fontFamily: 'var(--font-display)' }}>
+            {t.common.notFoundTitle}
+          </h1>
+          <p style={{ margin: '0 0 22px', color: 'var(--text-secondary)' }}>
+            {t.common.notFoundDesc}
+          </p>
+          <Link to="/" className="cv-btn cv-btn-primary">
+            {t.common.goHome}
+          </Link>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <HashRouter>
+      <ScrollToTop />
       <AppProvider>
         <Navbar />
         <main>
-          <Suspense fallback={<Spinner />}>
+          <Suspense fallback={<PageSpinner />}>
             <Routes>
-              <Route path="/"             element={<Home />} />
-              <Route path="/movies"       element={<Movies />} />
-              <Route path="/movie/:id"    element={<MovieDetail />} />
-              <Route path="/search"       element={<Search />} />
-              <Route path="/genres"       element={<Genres />} />
-              <Route path="/login"        element={<Login />} />
+              <Route path="/" element={<Home />} />
+              <Route path="/movies" element={<Movies />} />
+              <Route path="/movie/:id" element={<MovieDetail />} />
+              <Route path="/search" element={<Search />} />
+              <Route path="/genres" element={<Genres />} />
+              <Route path="/favorites" element={<Favorites />} />
+              <Route path="/login" element={<Login />} />
               <Route path="/subscription" element={<Subscription />} />
-              <Route path="/favorites"    element={<PrivateRoute><Favorites /></PrivateRoute>} />
-              <Route path="*" element={
-                <div className="error-state" style={{ paddingTop: 120 }}>
-                  <h3>404 — PAGE NOT FOUND</h3>
-                  <p>Looks like you wandered off the reel.</p>
-                  <a href="/" className="btn btn-primary" style={{ marginTop: 24, display:'inline-flex' }}>Go Home</a>
-                </div>
-              } />
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>
         </main>
         <Footer />
+        <TrailerModal />
+        <SearchPalette />
       </AppProvider>
-    </BrowserRouter>
-  );
+    </HashRouter>
+  )
 }

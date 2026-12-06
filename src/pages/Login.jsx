@@ -1,114 +1,121 @@
-import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { useApp } from '../context/AppContext';
-import './Login.css';
+import { useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useApp } from '../context/AppContext'
+import { getText } from '../data/i18n'
+import { IconFilm } from '../components/Icons'
 
 export default function Login() {
-  const { login }   = useApp();
-  const navigate    = useNavigate();
+  const { lang, user, login, logout } = useApp()
+  const t = getText(lang)
+  const navigate = useNavigate()
+  const location = useLocation()
 
-  const [mode,    setMode   ] = useState('login'); // 'login' | 'register'
-  const [form,    setForm   ] = useState({ name: '', email: '', password: '' });
-  const [errors,  setErrors ] = useState({});
-  const [loading, setLoading] = useState(false);
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [formError, setFormError] = useState('')
 
-  const validate = () => {
-    const e = {};
-    if (mode === 'register' && !form.name.trim())          e.name     = 'Name is required';
-    if (!form.email.trim() || !/\S+@\S+\.\S+/.test(form.email)) e.email = 'Valid email required';
-    if (form.password.length < 6)                          e.password = 'Min 6 characters';
-    return e;
-  };
+  const from = location.state?.from?.pathname || '/favorites'
 
-  const handleSubmit = (ev) => {
-    ev.preventDefault();
-    const e = validate();
-    if (Object.keys(e).length) { setErrors(e); return; }
-
-    setLoading(true);
-    setTimeout(() => {
-      login({ name: form.name || form.email.split('@')[0], email: form.email });
-      navigate('/');
-    }, 800);
-  };
-
-  const bindField = (field) => ({
-    value: form[field],
-    onChange: e => {
-      setForm(p    => ({ ...p,    [field]: e.target.value }));
-      setErrors(p  => ({ ...p,    [field]: ''             }));
-    },
-  });
-
-  const handleSocial = (provider) => {
-    login({ name: `${provider} User`, email: `user@${provider.toLowerCase()}.com` });
-    navigate('/');
-  };
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    const cleanName = name.trim()
+    const cleanEmail = email.trim()
+    if (!cleanName || !cleanEmail.includes('@')) {
+      setFormError(
+        lang === 'kh'
+          ? 'សូមបញ្ចូលឈ្មោះ និងអ៊ីមែលត្រឹមត្រូវ។'
+          : 'Please enter a valid display name and email address.',
+      )
+      return
+    }
+    setFormError('')
+    login({ name: cleanName, email: cleanEmail })
+    navigate(from, { replace: true })
+  }
 
   return (
-    <div className="login-page">
-      <div className="login-box">
+    <div className="cv-page-shell">
+      <div className="cv-container">
+        <div className="cv-auth-shell">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18 }}>
+            <span className="cv-brand-mark">
+              <IconFilm size={18} />
+            </span>
+            <span className="cv-page-eyebrow" style={{ margin: 0 }}>
+              {t.login.eyebrow}
+            </span>
+          </div>
 
-        <Link to="/" className="login-box__logo">▶ SUPERMOVIE</Link>
-        <h2 className="login-box__title">
-          {mode === 'login' ? 'Welcome back' : 'Create account'}
-        </h2>
-        <p className="login-box__sub">
-          {mode === 'login' ? 'Sign in to your account' : 'Start streaming today'}
-        </p>
+          <h1 style={{ margin: '0 0 10px', fontFamily: 'var(--font-display)', fontSize: '1.75rem' }}>
+            {t.login.title}
+          </h1>
+          <p style={{ margin: '0 0 24px', color: 'var(--text-secondary)', fontSize: '0.9rem', lineHeight: 1.6 }}>
+            {t.login.subtitle}
+          </p>
 
-        <form onSubmit={handleSubmit} noValidate>
-          {mode === 'register' && (
-            <div className="login-box__field">
-              <label>Name</label>
-              <input type="text" placeholder="John Doe" {...bindField('name')} />
-              {errors.name && <span className="login-box__error">{errors.name}</span>}
+          {user ? (
+            <div>
+              <div className="cv-spec-card" style={{ marginBottom: 20 }}>
+                <span className="cv-spec-label">{t.login.signedInAs}</span>
+                <span className="cv-spec-value">{user.name}</span>
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                  {user.email}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <Link to="/favorites" className="cv-btn cv-btn-primary">
+                  {t.login.goWatchlist}
+                </Link>
+                <button type="button" className="cv-btn cv-btn-ghost" onClick={logout}>
+                  {t.nav.signOut}
+                </button>
+              </div>
             </div>
+          ) : (
+            <form onSubmit={handleSubmit} noValidate>
+              <div className="cv-field">
+                <label htmlFor="cv-login-name">{t.login.nameLabel}</label>
+                <input
+                  id="cv-login-name"
+                  type="text"
+                  className="cv-input"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={t.login.namePlaceholder}
+                  required
+                />
+              </div>
+
+              <div className="cv-field">
+                <label htmlFor="cv-login-email">{t.login.emailLabel}</label>
+                <input
+                  id="cv-login-email"
+                  type="email"
+                  className="cv-input"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={t.login.emailPlaceholder}
+                  required
+                />
+              </div>
+
+              {formError && (
+                <p style={{ margin: '0 0 14px', color: '#fb7185', fontSize: '0.84rem' }}>
+                  {formError}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                className="cv-btn cv-btn-primary"
+                style={{ width: '100%', justifyContent: 'center' }}
+              >
+                {t.login.submit}
+              </button>
+            </form>
           )}
-
-          <div className="login-box__field">
-            <label>Email</label>
-            <input type="email" placeholder="you@example.com" {...bindField('email')} />
-            {errors.email && <span className="login-box__error">{errors.email}</span>}
-          </div>
-
-          <div className="login-box__field">
-            <label>Password</label>
-            <input type="password" placeholder="••••••" {...bindField('password')} />
-            {errors.password && <span className="login-box__error">{errors.password}</span>}
-          </div>
-
-          <button
-            type="submit"
-            className="btn btn-primary login-box__submit"
-            disabled={loading}
-          >
-            {loading ? 'Please wait...' : mode === 'login' ? 'Sign In' : 'Create Account'}
-          </button>
-        </form>
-
-        <div className="login-box__divider">or continue with</div>
-
-        <div className="login-box__socials">
-          {['Google', 'GitHub'].map(s => (
-            <button
-              key={s}
-              className="btn btn-secondary login-box__social-btn"
-              onClick={() => handleSocial(s)}
-            >
-              {s}
-            </button>
-          ))}
         </div>
-
-        <p className="login-box__switch">
-          {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
-          <button onClick={() => setMode(m => m === 'login' ? 'register' : 'login')}>
-            {mode === 'login' ? 'Sign up' : 'Sign in'}
-          </button>
-        </p>
-
       </div>
     </div>
-  );
+  )
 }
