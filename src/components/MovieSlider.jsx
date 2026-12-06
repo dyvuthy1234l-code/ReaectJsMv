@@ -1,47 +1,59 @@
-import { useRef } from 'react';
-import MovieCard, { MovieCardSkeleton } from './MovieCard';
-import './MovieSlider.css';
+import { useRef } from 'react'
+import { Link } from 'react-router-dom'
+import { IconChevronLeft, IconChevronRight } from './Icons'
+import MovieCard, { MovieCardSkeleton } from './MovieCard'
 
-export default function MovieSlider({ title, movies = [], loading = false, count = 8 }) {
-  const trackRef = useRef(null);
+export default function MovieSlider({ title, movies = [], loading = false, viewAllTo = '/movies', viewAllLabel = 'Explore All' }) {
+  const trackRef = useRef(null)
 
-  const scroll = (dir) => {
-    if (!trackRef.current) return;
-    const amount = trackRef.current.clientWidth * 0.75;
-    trackRef.current.scrollBy({
-      left: dir === 'left' ? -amount : amount,
-      behavior: 'smooth',
-    });
-  };
+  const scrollByAmount = (dir) => {
+    const el = trackRef.current
+    if (!el) return
+    el.scrollBy({ left: dir * Math.max(360, el.clientWidth * 0.78), behavior: 'smooth' })
+  }
 
   return (
-    <section className="movie-slider">
+    <section className="cv-section">
+      <div className="cv-container">
+        <div className="cv-section-header">
+          <h2 className="cv-section-title">
+            <span className="cv-section-bar" />
+            <span>{title}</span>
+          </h2>
+          {viewAllTo && (
+            <Link to={viewAllTo} className="cv-btn cv-btn-ghost cv-btn-sm">
+              <span>{viewAllLabel}</span>
+              <IconChevronRight size={14} />
+            </Link>
+          )}
+        </div>
 
-      <div className="movie-slider__header container">
-        <h2 className="section-title">{title}</h2>
-        <div className="movie-slider__arrows">
-          <button className="movie-slider__arrow" onClick={() => scroll('left')} aria-label="Scroll left">‹</button>
-          <button className="movie-slider__arrow" onClick={() => scroll('right')} aria-label="Scroll right">›</button>
+        <div className="cv-slider-wrap">
+          <button
+            type="button"
+            className="cv-slider-nav prev"
+            onClick={() => scrollByAmount(-1)}
+            aria-label={`Scroll ${title} left`}
+          >
+            <IconChevronLeft size={18} />
+          </button>
+
+          <div ref={trackRef} className="cv-slider-track">
+            {loading
+              ? Array.from({ length: 7 }).map((_, i) => <MovieCardSkeleton key={i} />)
+              : movies.map((m) => <MovieCard key={m.id} movie={m} />)}
+          </div>
+
+          <button
+            type="button"
+            className="cv-slider-nav next"
+            onClick={() => scrollByAmount(1)}
+            aria-label={`Scroll ${title} right`}
+          >
+            <IconChevronRight size={18} />
+          </button>
         </div>
       </div>
-
-      <div className="movie-slider__track-wrap">
-        <div className="movie-slider__track" ref={trackRef}>
-          {loading
-            ? Array.from({ length: count }).map((_, i) => (
-                <div key={i} className="movie-slider__item">
-                  <MovieCardSkeleton />
-                </div>
-              ))
-            : movies.slice(0, count).map(m => (
-                <div key={m.id} className="movie-slider__item">
-                  <MovieCard movie={m} />
-                </div>
-              ))
-          }
-        </div>
-      </div>
-
     </section>
-  );
+  )
 }

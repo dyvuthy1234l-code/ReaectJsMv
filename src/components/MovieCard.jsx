@@ -1,67 +1,106 @@
-// ─────────────────────────────────────────────
-//  components/MovieCard.jsx
-//  Upgraded from: static Venom card in m2.html
-//  Now: reusable animated card with hover overlay, favorites
-// ─────────────────────────────────────────────
-import { Link } from 'react-router-dom';
-import { useApp } from '../context/AppContext';
-import { IMG } from '../services/api';
-import './MovieCard.css';
+import { Link } from 'react-router-dom'
+import { useApp } from '../context/AppContext'
+import { IMG } from '../services/api'
+import { IconCheck, IconHeart, IconPlay, IconStar } from './Icons'
 
-export default function MovieCard({ movie, size = 'md' }) {
-  const { isFavorite, toggleFavorite } = useApp();
-  const fav = isFavorite(movie.id);
+export default function MovieCard({ movie }) {
+  const { toggleFavorite, isFavorite, toggleWatched, isWatched, openTrailer } = useApp()
+  if (!movie) return null
 
-  const handleFav = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    toggleFavorite(movie);
-  };
-
-  const rating = movie.vote_average?.toFixed(1);
-  const year = movie.release_date?.slice(0, 4);
+  const saved = isFavorite(movie.id)
+  const watched = isWatched(movie.id)
+  const score = Number(movie.vote_average || 0)
+  const year = movie.release_date ? movie.release_date.slice(0, 4) : 'TBA'
 
   return (
-    <Link to={`/movie/${movie.id}`} className={`movie-card movie-card--${size}`}>
-      <div className="movie-card__poster">
-        <img
-          src={IMG.poster(movie.poster_path)}
-          alt={movie.title}
-          loading="lazy"
-          onError={e => { e.target.src = 'https://via.placeholder.com/300x450/13131e/555566?text=No+Poster'; }}
-        />
-        <div className="movie-card__overlay">
-          <div className="movie-card__overlay-top">
-            {rating && (
-              <span className="movie-card__rating">
-                ⭐ {rating}
-              </span>
-            )}
-          </div>
-          <div className="movie-card__overlay-bottom">
-            <h3 className="movie-card__title">{movie.title}</h3>
-            {year && <span className="movie-card__year">{year}</span>}
-            <Link to={`/movie/${movie.id}`} className="movie-card__play-btn">▶ Watch</Link>
+    <article className="cv-card">
+      <div className="cv-card-poster-wrap">
+        <div className="cv-card-top-badges">
+          {score > 0 ? (
+            <span className="cv-card-score">
+              <IconStar size={11} />
+              <span>{score.toFixed(1)}</span>
+            </span>
+          ) : (
+            <span />
+          )}
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault()
+              e.stopPropagation()
+              toggleFavorite(movie)
+            }}
+            className={`cv-card-fav-btn ${saved ? 'is-active' : ''}`}
+            aria-label={saved ? `Remove ${movie.title} from watchlist` : `Save ${movie.title} to watchlist`}
+          >
+            <IconHeart size={14} filled={saved} />
+          </button>
+        </div>
+
+        <Link to={`/movie/${movie.id}`} aria-label={`Inspect ${movie.title}`}>
+          <img
+            src={IMG.poster(movie.poster_path, 'w500')}
+            alt={movie.title}
+            loading="lazy"
+            className="cv-card-poster"
+            onError={(e) => {
+              e.currentTarget.src = IMG.fallbackPoster
+            }}
+          />
+        </Link>
+
+        <div className="cv-card-hover-veil">
+          <div className="cv-card-hover-actions">
+            <button
+              type="button"
+              className="cv-card-mini-play"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                openTrailer({ id: movie.id, title: movie.title })
+              }}
+            >
+              <IconPlay size={12} />
+              <span>Trailer</span>
+            </button>
+            <button
+              type="button"
+              className={`cv-card-mini-watched ${watched ? 'is-watched' : ''}`}
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                toggleWatched(movie)
+              }}
+              aria-label={watched ? 'Unmark watched' : 'Mark as watched'}
+              title={watched ? 'Watched' : 'Mark as watched'}
+            >
+              <IconCheck size={14} />
+            </button>
           </div>
         </div>
-        <button
-          className={`movie-card__fav ${fav ? 'movie-card__fav--active' : ''}`}
-          onClick={handleFav}
-          aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}
-          title={fav ? 'Remove from favorites' : 'Add to favorites'}
-        >
-          {fav ? '❤️' : '🤍'}
-        </button>
       </div>
-    </Link>
-  );
+
+      <Link to={`/movie/${movie.id}`} className="cv-card-body">
+        <h3 className="cv-card-title">{movie.title}</h3>
+        <div className="cv-card-sub">
+          <span>{year}</span>
+          {watched ? <span className="cv-watched-tag">✓ WATCHED</span> : <span>TMDB</span>}
+        </div>
+      </Link>
+    </article>
+  )
 }
 
-// Skeleton version for loading state
-export function MovieCardSkeleton({ size = 'md' }) {
+export function MovieCardSkeleton() {
   return (
-    <div className={`movie-card movie-card--${size}`}>
-      <div className="movie-card__poster skeleton" style={{ height: size === 'lg' ? '380px' : '280px' }} />
+    <div className="cv-card" aria-hidden="true">
+      <div className="cv-card-poster-wrap cv-skeleton" />
+      <div className="cv-card-body">
+        <div className="cv-skeleton" style={{ height: 14, borderRadius: 6, width: '82%' }} />
+        <div className="cv-skeleton" style={{ height: 10, borderRadius: 6, width: '40%', marginTop: 8 }} />
+      </div>
     </div>
-  );
+  )
 }
