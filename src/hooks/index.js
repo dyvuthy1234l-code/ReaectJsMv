@@ -1,52 +1,81 @@
-// hooks/useAsync.js — clean async data fetching hook
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react'
 
-export function useAsync(asyncFn, deps = []) {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+export function useAsync(asyncFn) {
+  const fnRef = useRef(asyncFn)
+
+  useEffect(() => {
+    fnRef.current = asyncFn
+  }, [asyncFn])
+
+  const [state, setState] = useState({ data: null, loading: true, error: null })
 
   const execute = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    setState((prev) => ({ ...prev, loading: true, error: null }))
     try {
-      const result = await asyncFn();
-      setData(result);
+      const result = await fnRef.current()
+      setState({ data: result, loading: false, error: null })
     } catch (err) {
-      setError(err.message || 'Something went wrong');
-    } finally {
-      setLoading(false);
+      setState({
+        data: null,
+        loading: false,
+        error: err.message || 'Something went wrong',
+      })
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [])
 
-  useEffect(() => { execute(); }, [execute]);
+  useEffect(() => {
+    let active = true
+    Promise.resolve()
+      .then(() => fnRef.current())
+      .then((result) => {
+        if (active) setState({ data: result, loading: false, error: null })
+      })
+      .catch((err) => {
+        if (active) {
+          setState({
+            data: null,
+            loading: false,
+            error: err.message || 'Something went wrong',
+          })
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
-  return { data, loading, error, refetch: execute };
+  return { ...state, refetch: execute }
 }
 
-// hooks/useDebounce.js
 export function useDebounce(value, delay = 400) {
-  const [debounced, setDebounced] = useState(value);
+  const [debounced, setDebounced] = useState(value)
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(t);
-  }, [value, delay]);
-  return debounced;
+    const t = setTimeout(() => setDebounced(value), delay)
+    return () => clearTimeout(t)
+  }, [value, delay])
+  return debounced
 }
 
-// hooks/useIntersection.js — lazy-load trigger
-import { useRef } from 'react';
-export function useIntersection(callback, options = {}) {
-  const ref = useRef(null);
+export function useIntersection(callback, threshold = 0.1) {
+  const ref = useRef(null)
+  const cbRef = useRef(callback)
+
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) callback();
-    }, { threshold: 0.1, ...options });
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [callback]);
-  return ref;
+    cbRef.current = callback
+  }, [callback])
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return undefined
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) cbRef.current()
+      },
+      { threshold },
+    )
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [threshold])
+
+  return ref
 }

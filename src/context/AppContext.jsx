@@ -1,131 +1,229 @@
-// ─────────────────────────────────────────────
-//  context/AppContext.jsx
-//  Upgraded from: vanilla JS favBtn + localStorage in m1.html
-//  Now: full Context API with favorites, auth, toast, genres
-// ─────────────────────────────────────────────
-import { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer } from 'react'
+import { FALLBACK_GENRES, getGenres } from '../services/api'
 
-const AppContext = createContext(null);
+const AppContext = createContext(null)
+
+function readJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? JSON.parse(raw) : fallback
+  } catch {
+    return fallback
+  }
+}
 
 const initialState = {
-  favorites: JSON.parse(localStorage.getItem('cineverse_favorites') || '[]'),
-  user: JSON.parse(localStorage.getItem('cineverse_user') || 'null'),
-  subscription: localStorage.getItem('cineverse_plan') || null, // 'basic' | 'premium'
+  favorites: readJSON('cineverse_favorites', []),
+  watched: readJSON('cineverse_watched', []),
+  lang: localStorage.getItem('cineverse_lang') || 'en',
+  user: readJSON('cineverse_user', null),
+  subscription: localStorage.getItem('cineverse_plan') || null,
+  genres: FALLBACK_GENRES,
   toast: null,
-  genres: [],
-};
+  trailerTarget: null, // { id, title, key? }
+  searchOpen: false,
+}
 
 function reducer(state, action) {
   switch (action.type) {
     case 'TOGGLE_FAVORITE': {
-      const exists = state.favorites.some(f => f.id === action.payload.id);
+      const exists = state.favorites.some((f) => f.id === action.payload.id)
       const favorites = exists
-        ? state.favorites.filter(f => f.id !== action.payload.id)
-        : [...state.favorites, action.payload];
-      return { ...state, favorites };
+        ? state.favorites.filter((f) => f.id !== action.payload.id)
+        : [action.payload, ...state.favorites]
+      return { ...state, favorites }
     }
+    case 'CLEAR_FAVORITES':
+      return { ...state, favorites: [] }
+    case 'TOGGLE_WATCHED': {
+      const exists = state.watched.some((w) => w.id === action.payload.id)
+      const watched = exists
+        ? state.watched.filter((w) => w.id !== action.payload.id)
+        : [{ ...action.payload, watchedAt: new Date().toISOString() }, ...state.watched]
+      return { ...state, watched }
+    }
+    case 'CLEAR_WATCHED':
+      return { ...state, watched: [] }
+    case 'SET_LANG':
+      return { ...state, lang: action.payload === 'kh' ? 'kh' : 'en' }
     case 'SET_USER':
-      return { ...state, user: action.payload };
+      return { ...state, user: action.payload }
     case 'LOGOUT':
-      return { ...state, user: null, subscription: null };
+      return { ...state, user: null, subscription: null }
     case 'SET_SUBSCRIPTION':
-      return { ...state, subscription: action.payload };
-    case 'SHOW_TOAST':
-      return { ...state, toast: action.payload };
-    case 'HIDE_TOAST':
-      return { ...state, toast: null };
+      return { ...state, subscription: action.payload }
     case 'SET_GENRES':
-      return { ...state, genres: action.payload };
+      return { ...state, genres: action.payload?.length ? action.payload : state.genres }
+    case 'SHOW_TOAST':
+      return { ...state, toast: action.payload }
+    case 'HIDE_TOAST':
+      return { ...state, toast: null }
+    case 'OPEN_TRAILER':
+      return { ...state, trailerTarget: action.payload }
+    case 'CLOSE_TRAILER':
+      return { ...state, trailerTarget: null }
+    case 'SET_SEARCH_OPEN':
+      return { ...state, searchOpen: Boolean(action.payload) }
     default:
-      return state;
+      return state
   }
 }
 
 export function AppProvider({ children }) {
-  const [state, dispatch] = useReducer(reducer, initialState);
+  const [state, dispatch] = useReducer(reducer, initialState)
 
-  // Persist favorites
+  // Hydrate TMDB genre list once on boot
   useEffect(() => {
-    localStorage.setItem('cineverse_favorites', JSON.stringify(state.favorites));
-  }, [state.favorites]);
-
-  // Persist user
-  useEffect(() => {
-    if (state.user) localStorage.setItem('cineverse_user', JSON.stringify(state.user));
-    else localStorage.removeItem('cineverse_user');
-  }, [state.user]);
-
-  // Persist subscription
-  useEffect(() => {
-    if (state.subscription) localStorage.setItem('cineverse_plan', state.subscription);
-    else localStorage.removeItem('cineverse_plan');
-  }, [state.subscription]);
-
-  // Auto-hide toast
-  useEffect(() => {
-    if (state.toast) {
-      const t = setTimeout(() => dispatch({ type: 'HIDE_TOAST' }), 3000);
-      return () => clearTimeout(t);
+    let active = true
+    getGenres()
+      .then((res) => {
+        if (active && res?.genres?.length) {
+          dispatch({ type: 'SET_GENRES', payload: res.genres })
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
     }
-  }, [state.toast]);
+  }, [])
 
-  const toggleFavorite = useCallback((movie) => {
-    const isFav = state.favorites.some(f => f.id === movie.id);
-    dispatch({ type: 'TOGGLE_FAVORITE', payload: movie });
-    dispatch({
-      type: 'SHOW_TOAST',
-      payload: isFav
-        ? { message: `Removed "${movie.title}" from favorites`, type: 'info' }
-        : { message: `Added "${movie.title}" to favorites`, type: 'success' }
-    });
-  }, [state.favorites]);
+  useEffect(() => {
+    try {
+      localStorage.setItem('cineverse_favorites', JSON.stringify(state.favorites))
+    } catch {
+      // Ignore quota errors
+    }
+  }, [state.favorites])
 
-  const isFavorite = useCallback((id) => state.favorites.some(f => f.id === id), [state.favorites]);
+  useEffect(() => {
+    try {
+      localStorage.setItem('cineverse_watched', JSON.stringify(state.watched))
+    } catch {
+      // Ignore quota errors
+    }
+  }, [state.watched])
 
-  const login = useCallback((userData) => {
-    dispatch({ type: 'SET_USER', payload: userData });
-    dispatch({ type: 'SHOW_TOAST', payload: { message: `Welcome back, ${userData.name}!`, type: 'success' } });
-  }, []);
+  useEffect(() => {
+    localStorage.setItem('cineverse_lang', state.lang)
+  }, [state.lang])
 
-  const logout = useCallback(() => {
-    dispatch({ type: 'LOGOUT' });
-    dispatch({ type: 'SHOW_TOAST', payload: { message: 'Logged out successfully', type: 'info' } });
-  }, []);
+  useEffect(() => {
+    if (state.user) localStorage.setItem('cineverse_user', JSON.stringify(state.user))
+    else localStorage.removeItem('cineverse_user')
+  }, [state.user])
 
-  const subscribe = useCallback((plan) => {
-    dispatch({ type: 'SET_SUBSCRIPTION', payload: plan });
-    dispatch({ type: 'SHOW_TOAST', payload: { message: `${plan.charAt(0).toUpperCase() + plan.slice(1)} plan activated!`, type: 'success' } });
-  }, []);
+  useEffect(() => {
+    if (state.subscription) localStorage.setItem('cineverse_plan', state.subscription)
+    else localStorage.removeItem('cineverse_plan')
+  }, [state.subscription])
+
+  useEffect(() => {
+    if (!state.toast) return undefined
+    const timer = window.setTimeout(() => dispatch({ type: 'HIDE_TOAST' }), 2800)
+    return () => window.clearTimeout(timer)
+  }, [state.toast])
+
+  // Global Ctrl+K / Cmd+K Command Search shortcut
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        dispatch({ type: 'SET_SEARCH_OPEN', payload: !state.searchOpen })
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [state.searchOpen])
 
   const showToast = useCallback((message, type = 'info') => {
-    dispatch({ type: 'SHOW_TOAST', payload: { message, type } });
-  }, []);
+    dispatch({ type: 'SHOW_TOAST', payload: { message, type } })
+  }, [])
 
-  const value = {
-    ...state,
-    toggleFavorite,
-    isFavorite,
-    login,
-    logout,
-    subscribe,
-    showToast,
-    setGenres: (genres) => dispatch({ type: 'SET_GENRES', payload: genres }),
-  };
+  const toggleFavorite = useCallback(
+    (movie) => {
+      const exists = state.favorites.some((f) => f.id === movie.id)
+      dispatch({ type: 'TOGGLE_FAVORITE', payload: movie })
+      showToast(
+        exists ? `Removed "${movie.title}" from Watchlist` : `Saved "${movie.title}" to Watchlist`,
+        exists ? 'info' : 'success',
+      )
+    },
+    [state.favorites, showToast],
+  )
+
+  const toggleWatched = useCallback(
+    (movie) => {
+      const exists = state.watched.some((w) => w.id === movie.id)
+      dispatch({ type: 'TOGGLE_WATCHED', payload: movie })
+      showToast(
+        exists ? `Unmarked "${movie.title}" as watched` : `Marked "${movie.title}" as watched`,
+        'success',
+      )
+    },
+    [state.watched, showToast],
+  )
+
+  const isFavorite = useCallback(
+    (id) => state.favorites.some((f) => f.id === id),
+    [state.favorites],
+  )
+
+  const isWatched = useCallback(
+    (id) => state.watched.some((w) => w.id === id),
+    [state.watched],
+  )
+
+  const value = useMemo(
+    () => ({
+      ...state,
+      toggleFavorite,
+      toggleWatched,
+      clearFavorites: () => dispatch({ type: 'CLEAR_FAVORITES' }),
+      clearWatched: () => dispatch({ type: 'CLEAR_WATCHED' }),
+      isFavorite,
+      isWatched,
+      setLang: (lang) => dispatch({ type: 'SET_LANG', payload: lang }),
+      setGenres: (genres) => dispatch({ type: 'SET_GENRES', payload: genres }),
+      openTrailer: (target) => dispatch({ type: 'OPEN_TRAILER', payload: target }),
+      closeTrailer: () => dispatch({ type: 'CLOSE_TRAILER' }),
+      setSearchOpen: (val) => dispatch({ type: 'SET_SEARCH_OPEN', payload: val }),
+      login: (userData) => {
+        dispatch({ type: 'SET_USER', payload: userData })
+        showToast(`Welcome back, ${userData.name || 'Cinema Fan'}!`, 'success')
+      },
+      logout: () => {
+        dispatch({ type: 'LOGOUT' })
+        showToast('Signed out', 'info')
+      },
+      subscribe: (plan) => {
+        dispatch({ type: 'SET_SUBSCRIPTION', payload: plan })
+        showToast(`${plan.charAt(0).toUpperCase() + plan.slice(1)} Cinema Pass activated!`, 'success')
+      },
+      showToast,
+    }),
+    [state, toggleFavorite, toggleWatched, isFavorite, isWatched, showToast],
+  )
 
   return (
     <AppContext.Provider value={value}>
       {children}
       {state.toast && (
-        <div className={`toast show`} style={{ borderLeftColor: state.toast.type === 'success' ? '#22c55e' : 'var(--accent)' }}>
-          {state.toast.type === 'success' ? '✅ ' : 'ℹ️ '} {state.toast.message}
+        <div
+          className={`cv-toast ${state.toast.type === 'success' ? 'is-success' : ''}`}
+          role="status"
+          aria-live="polite"
+        >
+          <span className="cv-toast-dot" />
+          <span>{state.toast.message}</span>
         </div>
       )}
     </AppContext.Provider>
-  );
+  )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useApp = () => {
-  const ctx = useContext(AppContext);
-  if (!ctx) throw new Error('useApp must be inside AppProvider');
-  return ctx;
-};
+  const ctx = useContext(AppContext)
+  if (!ctx) throw new Error('useApp must be used inside AppProvider')
+  return ctx
+}
